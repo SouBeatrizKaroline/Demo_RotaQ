@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="calm" data-font="100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaQ | Regulacao Sensorial e Rota Quantica</title>
+  <style>
+    :root { --bg:#f4f7f5; --card:#fff; --sub:#e8f0ec; --txt:#182220; --mut:#4c5c58; --bd:#d4e0dc; --acc:#0f766e; --amber:#b45309; }
+    [data-theme="night"] { --bg:#111817; --card:#1a2422; --sub:#23312e; --txt:#eef5f3; --mut:#b5c7c2; --bd:#2f423e; --acc:#2dd4bf; --amber:#fbbf24; }
+    [data-theme="contrast"] { --bg:#000; --card:#0a0a0a; --sub:#141414; --txt:#fff; --mut:#f5f5f5; --bd:#fff; --acc:#ffea00; --amber:#00f0ff; }
+    [data-font="120"] { font-size:120%; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+    .wrap { max-width:920px; margin:0 auto; padding:18px; }
+    .bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .pill { border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:999px; padding:8px 14px; font-weight:600; cursor:pointer; }
+    .pill.on { background:var(--acc); color:#091110; border-color:var(--acc); }
+    .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; }
+    .cards-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    .caa-btn { min-height:58px; border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:12px; padding:12px; font-size:1rem; font-weight:600; cursor:pointer; text-align:left; }
+    .caa-btn:focus-visible, .pill:focus-visible { outline:3px solid var(--acc); outline-offset:2px; }
+    .breath { font-size:1.35rem; font-weight:700; color:var(--acc); padding:14px; background:var(--sub); border-radius:12px; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar" role="group" aria-label="Barra de conforto sensorial">
+      <button class="pill on" onclick="setTheme('calm',this)">Modo Calmo</button>
+      <button class="pill" onclick="setTheme('contrast',this)">Alto Contraste WCAG AAA</button>
+      <button class="pill" onclick="setTheme('night',this)">Modo Noturno</button>
+      <button class="pill" onclick="toggleFont(this)">Fonte 120%</button>
+    </div>
+    <div class="card">
+      <h1>RotaQ | Painel Offline de Regulacao Sensorial</h1>
+      <p style="color:var(--mut)">Mascote Quanta: estado atual <strong>Estavel</strong>. Modo de pausa rapida, ciclo de respiracao de 4 segundos e cartoes CAA prontos para uso sem conexao.</p>
+      <div class="breath" id="breath-box">Ciclo 4s: Inspire devagar (4s)</div>
+      <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap">
+        <button class="pill on" onclick="toggleBreath(this)">Iniciar Ciclo de Respiracao 4s</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Cartoes Rapidos CAA (Toque para exibir em destaque)</h2>
+      <div class="cards-grid">
+        <button class="caa-btn" onclick="showCard(this.textContent)">Preciso de 5 minutos em ambiente silencioso.</button>
+        <button class="caa-btn" onclick="showCard(this.textContent)">Prefiro continuar esta conversa por texto escrito.</button>
+        <button class="caa-btn" onclick="showCard(this.textContent)">O ruido ou a luz estao muito fortes agora.</button>
+        <button class="caa-btn" onclick="showCard(this.textContent)">Estou bem, apenas regulando meu ritmo.</button>
+      </div>
+      <p id="caa-display" style="margin-top:14px; font-size:1.2rem; font-weight:700; color:var(--acc)"></p>
+    </div>
+  </div>
+  <script>
+    let timer=null, step=0;
+    const phases=['Inspire devagar (4s)','Segure confortavelmente (4s)','Expire lentamente (4s)','Pausa calma (4s)'];
+    function toggleBreath(btn){
+      if(timer){ clearInterval(timer); timer=null; btn.textContent='Iniciar Ciclo de Respiracao 4s'; return; }
+      btn.textContent='Pausar Respiracao';
+      document.getElementById('breath-box').textContent='Ciclo 4s: '+phases[step%4];
+      timer=setInterval(()=>{ step++; document.getElementById('breath-box').textContent='Ciclo 4s: '+phases[step%4]; },4000);
+    }
+    function showCard(txt){ document.getElementById('caa-display').textContent=txt; }
+    function setTheme(t,btn){ document.documentElement.dataset.theme=t; document.querySelectorAll('.pill').forEach((b,i)=>{ if(i<3) b.classList.remove('on'); }); btn.classList.add('on'); }
+    function toggleFont(btn){ const big=document.documentElement.dataset.font==='120'; document.documentElement.dataset.font=big?'100':'120'; btn.classList.toggle('on',!big); }
+  </script>
+</body>
+</html>
