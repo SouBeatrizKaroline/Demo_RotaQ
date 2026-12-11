@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "RotaQ",
+    "slug": "rotaq",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.rotaq.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F3EF"
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.rotaq.app",
+      "supportsTablet": true
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

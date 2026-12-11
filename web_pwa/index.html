@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="calm" data-font="100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RotaQ | Navegacao Real OpenStreetMap, FFT ao Vivo e Regulacao Sensorial</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root { --bg:#f4f7f5; --card:#fff; --sub:#e8f0ec; --txt:#182220; --mut:#4c5c58; --bd:#d4e0dc; --acc:#0f766e; }
+    [data-theme="night"] { --bg:#111817; --card:#1a2422; --sub:#23312e; --txt:#eef5f3; --mut:#b5c7c2; --bd:#2f423e; --acc:#2dd4bf; }
+    [data-theme="contrast"] { --bg:#000; --card:#0a0a0a; --sub:#141414; --txt:#fff; --mut:#f5f5f5; --bd:#fff; --acc:#ffea00; }
+    [data-font="120"] { font-size:120%; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+    .wrap { max-width:1100px; margin:0 auto; padding:18px; }
+    .bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .pill { border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:999px; padding:8px 14px; font-weight:600; cursor:pointer; }
+    .pill.on { background:var(--acc); color:#091110; border-color:var(--acc); }
+    .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; }
+    .row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; margin-bottom:12px; }
+    @media(max-width:760px){ .row { grid-template-columns:1fr; } }
+    input { padding:11px 12px; border-radius:10px; border:1.5px solid var(--bd); background:var(--bg); color:var(--txt); font-size:0.95rem; }
+    #map { height:360px; border-radius:12px; border:1px solid var(--bd); }
+    .cards-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    .caa-btn { min-height:56px; border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:12px; padding:12px; font-weight:600; cursor:pointer; text-align:left; }
+    .meter-bg { background:var(--sub); height:16px; border-radius:999px; overflow:hidden; margin:10px 0; }
+    .meter-fill { height:100%; width:0%; background:var(--acc); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar" role="group" aria-label="Barra de conforto sensorial">
+      <button class="pill on" onclick="setTheme('calm',this)">Modo Calmo</button>
+      <button class="pill" onclick="setTheme('contrast',this)">Alto Contraste WCAG AAA</button>
+      <button class="pill" onclick="setTheme('night',this)">Modo Noturno</button>
+      <button class="pill" onclick="toggleFont(this)">Fonte 120%</button>
+    </div>
+
+    <div class="card">
+      <h1>RotaQ | Rotas Reais (OpenStreetMap + OSRM + Overpass)</h1>
+      <p style="color:var(--mut)">Digite enderecos reais para buscar rotas alternativas a pe no OSRM e localizar parques e bibliotecas reais (refugios calmos) via Overpass API.</p>
+      <div class="row">
+        <input id="orig" value="Marco Zero, Recife" aria-label="Endereco de origem" />
+        <input id="dest" value="Porto Digital, Recife" aria-label="Endereco de destino" />
+        <button class="pill on" onclick="calcRealRoute()">Calcular Rota Real</button>
+      </div>
+      <div id="map"></div>
+      <p id="route-status" style="margin-top:12px; font-weight:600; color:var(--acc)">Pronto para consultar OpenStreetMap, OSRM e Overpass.</p>
+    </div>
+
+    <div class="card">
+      <h2>Analise Acustica FFT Real (Microfone via Web Audio API)</h2>
+      <p style="color:var(--mut)">Processamento 100% local no navegador: nenhum audio e gravado ou enviado para servidores.</p>
+      <button class="pill on" id="mic-btn" onclick="toggleMic()">Ativar Leitura Acustica Real (Microfone)</button>
+      <div class="meter-bg"><div class="meter-fill" id="db-bar"></div></div>
+      <p id="mic-status" style="font-weight:600">Microfone inativo.</p>
+    </div>
+
+    <div class="card">
+      <h2>Regulacao Sensorial Offline (Ciclo 4s e Cartoes CAA)</h2>
+      <button class="pill on" onclick="toggleBreath(this)">Iniciar Ciclo de Respiracao 4s</button>
+      <p id="breath-box" style="font-weight:700; color:var(--acc); margin-top:10px">Quanta: estado estavel.</p>
+      <div class="cards-grid">
+        <button class="caa-btn" onclick="showCard(this.textContent)">Preciso de 5 minutos em ambiente silencioso.</button>
+        <button class="caa-btn" onclick="showCard(this.textContent)">Prefiro continuar esta conversa por texto escrito.</button>
+        <button class="caa-btn" onclick="showCard(this.textContent)">O ruido ou a luz estao muito fortes agora.</button>
+      </div>
+      <p id="caa-display" style="margin-top:12px; font-size:1.15rem; font-weight:700; color:var(--acc)"></p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map').setView([-8.0631, -34.8711], 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+    let layerGroup = L.layerGroup().addTo(map);
+
+    async function calcRealRoute() {
+      const status = document.getElementById('route-status');
+      status.textContent = 'Consultando Nominatim, OSRM e Overpass...';
+      layerGroup.clearLayers();
+      try {
+        const q1 = encodeURIComponent(document.getElementById('orig').value);
+        const q2 = encodeURIComponent(document.getElementById('dest').value);
+        const [g1, g2] = await Promise.all([
+          fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q1}`).then(r => r.json()),
+          fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q2}`).then(r => r.json())
+        ]);
+        if (!g1.length || !g2.length) { status.textContent = 'Endereco nao encontrado no OpenStreetMap.'; return; }
+        const p1 = [Number(g1[0].lat), Number(g1[0].lon)];
+        const p2 = [Number(g2[0].lat), Number(g2[0].lon)];
+
+        const osrmUrl = `https://router.project-osrm.org/route/v1/foot/${p1[1]},${p1[0]};${p2[1]},${p2[0]}?alternatives=true&overview=full&geometries=geojson`;
+        const osrm = await fetch(osrmUrl).then(r => r.json());
+        const routes = osrm.routes || [];
+        if (!routes.length) { status.textContent = 'Nenhuma rota retornada pelo OSRM.'; return; }
+
+        const midLat = (p1[0] + p2[0]) / 2, midLon = (p1[1] + p2[1]) / 2;
+        const ql = `[out:json][timeout:10];(node["leisure"~"park|garden"](around:800,${midLat},${midLon});node["amenity"="library"](around:800,${midLat},${midLon}););out body 12;`;
+        let refuges = [];
+        try {
+          const ov = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(ql)).then(r => r.json());
+          refuges = ov.elements || [];
+        } catch {}
+
+        routes.forEach((rt, idx) => {
+          const coords = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+          const isCalm = idx === routes.length - 1;
+          L.polyline(coords, { color: isCalm ? '#0f766e' : '#b91c1c', weight: isCalm ? 6 : 4, dashArray: isCalm ? null : '7 7' }).addTo(layerGroup);
+        });
+        L.marker(p1).bindPopup('Origem').addTo(layerGroup);
+        L.marker(p2).bindPopup('Destino').addTo(layerGroup);
+        refuges.forEach(rf => {
+          L.circleMarker([rf.lat, rf.lon], { radius: 7, color: '#0f766e', fillOpacity: 0.7 }).bindPopup(rf.tags?.name || 'Refugio Calmo OSM').addTo(layerGroup);
+        });
+        map.fitBounds([p1, p2], { padding: [36, 36] });
+        const best = routes[routes.length - 1];
+        status.textContent = `Rotas reais OSRM: ${routes.length} | Destacada: ${(best.distance/1000).toFixed(2)} km (${Math.round(best.duration/60)} min) | Refugios reais encontrados (Overpass): ${refuges.length}.`;
+      } catch (err) {
+        status.textContent = 'Erro ao consultar APIs publicas de mapa. Verifique a conexao.';
+      }
+    }
+
+    let audioCtx = null, micStream = null, rafId = null;
+    async function toggleMic() {
+      const btn = document.getElementById('mic-btn');
+      const st = document.getElementById('mic-status');
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+        if (rafId) cancelAnimationFrame(rafId);
+        btn.textContent = 'Ativar Leitura Acustica Real (Microfone)';
+        st.textContent = 'Microfone desligado.';
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(micStream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+        btn.textContent = 'Desligar Microfone';
+        const tick = () => {
+          analyser.getByteFrequencyData(bins);
+          const avg = bins.reduce((a, b) => a + b, 0) / bins.length;
+          const approxDb = Math.round(35 + (avg / 255) * 55);
+          document.getElementById('db-bar').style.width = `${Math.min(100, (avg / 255) * 100)}%`;
+          st.textContent = `Nivel acustico real estimado: ~${approxDb} dB (${approxDb > 68 ? 'Quanta: Atencao Ambar, considere pausa' : 'Quanta: Ambiente confortavel'})`;
+          rafId = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch {
+        st.textContent = 'Permissao de microfone negada ou indisponivel neste dispositivo.';
+      }
+    }
+
+    let timer = null, step = 0;
+    const phases = ['Inspire devagar (4s)', 'Segure confortavelmente (4s)', 'Expire lentamente (4s)', 'Pausa calma (4s)'];
+    function toggleBreath(btn) {
+      if (timer) { clearInterval(timer); timer = null; btn.textContent = 'Iniciar Ciclo de Respiracao 4s'; return; }
+      btn.textContent = 'Pausar Respiracao';
+      document.getElementById('breath-box').textContent = 'Ciclo 4s: ' + phases[step % 4];
+      timer = setInterval(() => { step++; document.getElementById('breath-box').textContent = 'Ciclo 4s: ' + phases[step % 4]; }, 4000);
+    }
+    function showCard(t) { document.getElementById('caa-display').textContent = t; }
+    function setTheme(t, btn) { document.documentElement.dataset.theme = t; document.querySelectorAll('.bar .pill').forEach((b, i) => { if (i < 3) b.classList.remove('on'); }); btn.classList.add('on'); }
+    function toggleFont(btn) { const big = document.documentElement.dataset.font === '120'; document.documentElement.dataset.font = big ? '100' : '120'; btn.classList.toggle('on', !big); }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  </script>
+</body>
+</html>
